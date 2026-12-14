@@ -1,72 +1,91 @@
 import { useEffect, useState } from 'react'
+import { Link, Navigate, Outlet, Route, Routes, useSearchParams } from 'react-router'
 import { toPlan } from './plan.ts'
-import { getPurchasedPlan, waitForPlan } from './services/stripe.service.ts'
+import { readPaymentResult, waitForPlan } from './services/stripe.service.ts'
 import Calculator from './components/Calculator.tsx'
 import LoginPage from './components/LoginPage.tsx'
 import RegisterPage from './components/RegisterPage.tsx'
 import { getCurrentUser, logout, type User } from './services/auth.service.ts'
 import './App.css'
 
-type Page = 'calculator' | 'login' | 'register'
+const PAYMENT_MESSAGE_MS = 5000
 
-function pageFromHash(): Page {
-  const hash = window.location.hash.slice(1)
-  return hash === 'login' || hash === 'register' ? hash : 'calculator'
+function GuestOnly({ isLoggedIn }: { isLoggedIn: boolean }) {
+  return isLoggedIn ? <Navigate to="/" replace /> : <Outlet />
 }
 
 function App() {
-  const [page, setPage] = useState<Page>(pageFromHash)
   const [user, setUser] = useState<User | null>(null)
+  const [isLoadingUser, setIsLoadingUser] = useState(true)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [paymentResult] = useState(() => readPaymentResult(searchParams))
+  const [showPaymentSuccess, setShowPaymentSuccess] = useState(paymentResult.isSuccessful)
 
   useEffect(() => {
-    getCurrentUser().then(setUser)
+    getCurrentUser()
+      .then(setUser)
+      .finally(() => setIsLoadingUser(false))
   }, [])
 
   useEffect(() => {
-    const handleHashChange = () => setPage(pageFromHash())
-    window.addEventListener('hashchange', handleHashChange)
-    return () => window.removeEventListener('hashchange', handleHashChange)
-  }, [])
-
-  useEffect(() => {
-    const purchasedPlan = getPurchasedPlan()
-    if (purchasedPlan) {
-      waitForPlan(purchasedPlan).then((upgradedUser) => upgradedUser && setUser(upgradedUser))
+    if (!paymentResult.isSuccessful) {
+      return
     }
-  }, [])
-
-  function handleLogin(loggedInUser: User) {
-    setUser(loggedInUser)
-    window.location.hash = ''
-  }
+    setSearchParams(
+      (params) => {
+        params.delete('payment')
+        params.delete('plan')
+        return params
+      },
+      { replace: true },
+    )
+    if (paymentResult.plan) {
+      waitForPlan(paymentResult.plan).then((upgradedUser) => upgradedUser && setUser(upgradedUser))
+    }
+    const timer = setTimeout(() => setShowPaymentSuccess(false), PAYMENT_MESSAGE_MS)
+    return () => clearTimeout(timer)
+  }, [paymentResult, setSearchParams])
 
   async function handleLogout() {
     await logout()
     setUser(null)
   }
 
-  if (page === 'login') {
-    return <LoginPage onLogin={handleLogin} />
-  }
-  if (page === 'register') {
-    return <RegisterPage />
+  if (isLoadingUser) {
+    return null
   }
 
-  const plan = toPlan(user?.plan)
+  const isLoggedIn = user !== null
 
   return (
-    <>
-      <header className="account">
-        {user ? (
+    <Routes>
+      <Route element={<GuestOnly isLoggedIn={isLoggedIn} />}>
+        <Route path="/login" element={<LoginPage onLogin={setUser} />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+      <Route
+        path="/"
+        element={
           <>
-            {user.email} <button onClick={handleLogout}>Logout</button>
+            <header className="account">
+              {user ? (
+                <>
+                  {user.email} <button onClick={handleLogout}>Logout</button>
+                </>
+              ) : (
+                <Link to="/login">Login</Link>
+              )}
+            </header>
+            <Calculator
+              plan={toPlan(user?.plan)}
+              isLoggedIn={isLoggedIn}
+              showPaymentSuccess={showPaymentSuccess}
+            />
           </>
-        ) : (
-          <a href="#login">Login</a>
-        )}
-      </header>
-      <Calculator plan={plan} />
-    </>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
 

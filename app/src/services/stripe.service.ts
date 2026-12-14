@@ -15,13 +15,13 @@ export function startCheckout(priceId: string) {
   window.location.assign(`/api/stripe/checkout?price=${priceId}`)
 }
 
-export function isPaymentSuccessful(): boolean {
-  return new URLSearchParams(window.location.search).get('payment') === 'success'
-}
-
-export function getPurchasedPlan(): AccountPlan | null {
-  const plan = new URLSearchParams(window.location.search).get('plan')
-  return isPaymentSuccessful() && plan ? toPlan(plan) : null
+export function readPaymentResult(params: URLSearchParams): {
+  isSuccessful: boolean
+  plan: AccountPlan | null
+} {
+  const isSuccessful = params.get('payment') === 'success'
+  const plan = params.get('plan')
+  return { isSuccessful, plan: isSuccessful && plan ? toPlan(plan) : null }
 }
 
 export async function waitForPlan(plan: AccountPlan): Promise<User | null> {
