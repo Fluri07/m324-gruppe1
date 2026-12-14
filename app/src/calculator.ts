@@ -42,21 +42,23 @@ export function factorial(n: number): number {
   return result
 }
 
-function toRadians(degrees: number): number {
-  return (degrees * Math.PI) / 180
+export type AngleMode = 'DEG' | 'RAD'
+
+function toRadians(angle: number, mode: AngleMode): number {
+  return mode === 'DEG' ? (angle * Math.PI) / 180 : angle
 }
 
-export function sin(degrees: number): number {
-  return round(Math.sin(toRadians(degrees)))
+export function sin(angle: number, mode: AngleMode = 'DEG'): number {
+  return round(Math.sin(toRadians(angle, mode)))
 }
 
-export function cos(degrees: number): number {
-  return round(Math.cos(toRadians(degrees)))
+export function cos(angle: number, mode: AngleMode = 'DEG'): number {
+  return round(Math.cos(toRadians(angle, mode)))
 }
 
-export function tan(degrees: number): number {
-  if (cos(degrees) === 0) {
+export function tan(angle: number, mode: AngleMode = 'DEG'): number {
+  if (cos(angle, mode) === 0) {
     throw new Error('Undefined')
   }
-  return round(Math.tan(toRadians(degrees)))
+  return round(Math.tan(toRadians(angle, mode)))
 }
