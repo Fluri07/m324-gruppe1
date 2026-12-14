@@ -1,13 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { register } from '../services/auth.service.ts'
-import {
-  hasErrors,
-  validateEmail,
-  validateNewPassword,
-  validateRepeatPassword,
-  type FieldErrors,
-} from '../validation.ts'
+import { getFieldErrors, hasErrors, registerSchema, type FieldErrors } from '../validation.ts'
 import './AuthForm.css'
 
 function RegisterPage() {
@@ -21,11 +15,7 @@ function RegisterPage() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    const errors = {
-      email: validateEmail(email),
-      password: validateNewPassword(password),
-      repeatPassword: validateRepeatPassword(password, repeatPassword),
-    }
+    const errors = getFieldErrors(registerSchema, { email, password, repeatPassword })
     setFieldErrors(errors)
     setFormError(null)
     if (hasErrors(errors)) {

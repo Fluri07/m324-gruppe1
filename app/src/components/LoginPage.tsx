@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { login, type User } from '../services/auth.service.ts'
-import { hasErrors, validateEmail, validatePassword, type FieldErrors } from '../validation.ts'
+import { getFieldErrors, hasErrors, loginSchema, type FieldErrors } from '../validation.ts'
 import './AuthForm.css'
 
 function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
@@ -13,7 +13,7 @@ function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    const errors = { email: validateEmail(email), password: validatePassword(password) }
+    const errors = getFieldErrors(loginSchema, { email, password })
     setFieldErrors(errors)
     setFormError(null)
     if (hasErrors(errors)) {

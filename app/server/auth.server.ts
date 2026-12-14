@@ -4,12 +4,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { dirname } from 'node:path'
 import { promisify } from 'node:util'
 import type { Connect, Plugin } from 'vite'
+import { credentialsSchema, loginSchema } from '../src/validation.ts'
 
 export type User = { email: string; passwordHash: string; plan: string }
 
-const MIN_PASSWORD_LENGTH = 8
 const DEFAULT_PLAN = 'free'
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const SESSION_COOKIE = 'session'
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7
 
@@ -57,15 +56,13 @@ export function updateUserPlan(usersFile: string, email: string, plan: string): 
   return true
 }
 
-async function registerUser(users: User[], email: unknown, password: unknown): Promise<User> {
-  if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
-    throw new AuthError(400, 'Invalid e-mail')
+async function registerUser(users: User[], body: unknown): Promise<User> {
+  const result = credentialsSchema.safeParse(body)
+  if (!result.success) {
+    throw new AuthError(400, result.error.issues[0].message)
   }
-  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-    throw new AuthError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
-  }
-  const normalizedEmail = email.trim().toLowerCase()
-  const passwordHash = await hashPassword(password)
+  const normalizedEmail = result.data.email.toLowerCase()
+  const passwordHash = await hashPassword(result.data.password)
   if (users.some((user) => user.email === normalizedEmail)) {
     throw new AuthError(409, 'Account already exists')
   }
@@ -74,15 +71,15 @@ async function registerUser(users: User[], email: unknown, password: unknown): P
   return user
 }
 
-async function loginUser(users: User[], email: unknown, password: unknown): Promise<User> {
-  const user =
-    typeof email === 'string'
-      ? users.find((existingUser) => existingUser.email === email.trim().toLowerCase())
-      : undefined
+async function loginUser(users: User[], body: unknown): Promise<User> {
+  const result = loginSchema.safeParse(body)
+  const user = result.success
+    ? users.find((existingUser) => existingUser.email === result.data.email.toLowerCase())
+    : undefined
   if (
     !user ||
-    typeof password !== 'string' ||
-    !(await verifyPassword(password, user.passwordHash))
+    !result.success ||
+    !(await verifyPassword(result.data.password, user.passwordHash))
   ) {
     throw new AuthError(401, 'Wrong e-mail or password')
   }
@@ -124,14 +121,12 @@ export function authPlugin(usersFile: string): Plugin {
     const route = `${req.method} ${url.pathname}`
     try {
       if (route === 'POST /register') {
-        const { email, password } = await readJsonBody(req)
         const users = loadUsers(usersFile)
-        const user = await registerUser(users, email, password)
+        const user = await registerUser(users, await readJsonBody(req))
         saveUsers(usersFile, users)
         sendJson(res, 201, toPublicUser(user))
       } else if (route === 'POST /login') {
-        const { email, password } = await readJsonBody(req)
-        const user = await loginUser(loadUsers(usersFile), email, password)
+        const user = await loginUser(loadUsers(usersFile), await readJsonBody(req))
         const token = randomBytes(32).toString('hex')
         sessions.set(token, user.email)
         res.setHeader('Set-Cookie', sessionCookie(token, SESSION_MAX_AGE_SECONDS))
