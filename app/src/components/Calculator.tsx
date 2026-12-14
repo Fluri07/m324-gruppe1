@@ -8,6 +8,7 @@ import {
   type Plan as UpgradePlan,
 } from '../services/stripe.service.ts'
 import { hasAccess, PLAN_NAMES, toPlan, type Plan } from '../plan.ts'
+import { goTo } from '../routes.ts'
 import History from './History.tsx'
 import './Calculator.css'
 
@@ -54,7 +55,7 @@ function isOperator(button: string): button is Operator {
   return OPERATORS.includes(button as Operator)
 }
 
-function Calculator({ plan }: { plan: Plan }) {
+function Calculator({ plan, isLoggedIn }: { plan: Plan; isLoggedIn: boolean }) {
   const [activeTab, setActiveTab] = useState<'calculator' | 'graph'>('calculator')
 
   const [firstNumber, setFirstNumber] = useState<number | null>(null)
@@ -80,6 +81,22 @@ function Calculator({ plan }: { plan: Plan }) {
   const isGraphLocked = !hasAccess(plan, 'ultra')
   const showLockedNotice = requiredPlan !== null && !hasAccess(plan, requiredPlan)
   const requiredUpgradePlan = upgradePlans.find((upgradePlan) => upgradePlan.plan === requiredPlan)
+
+  function showLocked(lockedPlan: Plan) {
+    if (isLoggedIn) {
+      setRequiredPlan(lockedPlan)
+    } else {
+      goTo('login')
+    }
+  }
+
+  function upgrade(priceId: string) {
+    if (isLoggedIn) {
+      startCheckout(priceId)
+    } else {
+      goTo('login')
+    }
+  }
 
   function clear() {
     setFirstNumber(null)
@@ -201,7 +218,7 @@ function Calculator({ plan }: { plan: Plan }) {
   function pressButton(button: string) {
     const buttonPlan = requiredPlanFor(button)
     if (!hasAccess(plan, buttonPlan)) {
-      setRequiredPlan(buttonPlan)
+      showLocked(buttonPlan)
     } else if (button === 'C') {
       clear()
     } else if (button === '=') {
@@ -239,11 +256,11 @@ function Calculator({ plan }: { plan: Plan }) {
     <main className="calc">
       <nav>
         <button onClick={() => setActiveTab('calculator')}>Calculator</button>
-        <button onClick={() => (isGraphLocked ? setRequiredPlan('ultra') : setActiveTab('graph'))}>
+        <button onClick={() => (isGraphLocked ? showLocked('ultra') : setActiveTab('graph'))}>
           Graph {isGraphLocked && '🔒'}
         </button>
         {availableUpgradePlans.map((upgradePlan) => (
-          <button key={upgradePlan.priceId} onClick={() => startCheckout(upgradePlan.priceId)}>
+          <button key={upgradePlan.priceId} onClick={() => upgrade(upgradePlan.priceId)}>
             Upgrade {upgradePlan.name}
           </button>
         ))}
