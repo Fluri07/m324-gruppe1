@@ -4,22 +4,19 @@ import { getPurchasedPlan, waitForPlan } from './services/stripe.service.ts'
 import Calculator from './components/Calculator.tsx'
 import LoginPage from './components/LoginPage.tsx'
 import RegisterPage from './components/RegisterPage.tsx'
+import { allowedPage, goTo, pageFromHash, type Page } from './routes.ts'
 import { getCurrentUser, logout, type User } from './services/auth.service.ts'
 import './App.css'
-
-type Page = 'calculator' | 'login' | 'register'
-
-function pageFromHash(): Page {
-  const hash = window.location.hash.slice(1)
-  return hash === 'login' || hash === 'register' ? hash : 'calculator'
-}
 
 function App() {
   const [page, setPage] = useState<Page>(pageFromHash)
   const [user, setUser] = useState<User | null>(null)
+  const [isLoadingUser, setIsLoadingUser] = useState(true)
 
   useEffect(() => {
-    getCurrentUser().then(setUser)
+    getCurrentUser()
+      .then(setUser)
+      .finally(() => setIsLoadingUser(false))
   }, [])
 
   useEffect(() => {
@@ -35,9 +32,18 @@ function App() {
     }
   }, [])
 
+  const isLoggedIn = user !== null
+  const visiblePage = allowedPage(page, isLoggedIn)
+
+  useEffect(() => {
+    if (!isLoadingUser && visiblePage !== page) {
+      goTo(visiblePage)
+    }
+  }, [isLoadingUser, visiblePage, page])
+
   function handleLogin(loggedInUser: User) {
     setUser(loggedInUser)
-    window.location.hash = ''
+    goTo('calculator')
   }
 
   async function handleLogout() {
@@ -45,10 +51,13 @@ function App() {
     setUser(null)
   }
 
-  if (page === 'login') {
+  if (isLoadingUser) {
+    return null
+  }
+  if (visiblePage === 'login') {
     return <LoginPage onLogin={handleLogin} />
   }
-  if (page === 'register') {
+  if (visiblePage === 'register') {
     return <RegisterPage />
   }
 
@@ -65,7 +74,7 @@ function App() {
           <a href="#login">Login</a>
         )}
       </header>
-      <Calculator plan={plan} />
+      <Calculator plan={plan} isLoggedIn={isLoggedIn} />
     </>
   )
 }
