@@ -1,3 +1,6 @@
+> [!NOTE]
+> Fork for the deployment (AWS). Original repository: [TwNici/m324-gruppe1](https://github.com/TwNici/m324-gruppe1)
+
 # Web Rechner mit Stripe Anbindung
 
 ## Start Anleitung
