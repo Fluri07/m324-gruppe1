@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { toPlan } from './plan.ts'
-import { getPurchasedPlan, waitForPlan } from './services/stripe.service.ts'
+import {
+  clearPaymentResult,
+  getPurchasedPlan,
+  isPaymentSuccessful,
+  waitForPlan,
+} from './services/stripe.service.ts'
 import Calculator from './components/Calculator.tsx'
 import LoginPage from './components/LoginPage.tsx'
 import RegisterPage from './components/RegisterPage.tsx'
@@ -8,10 +13,13 @@ import { allowedPage, goTo, pageFromHash, type Page } from './routes.ts'
 import { getCurrentUser, logout, type User } from './services/auth.service.ts'
 import './App.css'
 
+const PAYMENT_MESSAGE_MS = 5000
+
 function App() {
   const [page, setPage] = useState<Page>(pageFromHash)
   const [user, setUser] = useState<User | null>(null)
   const [isLoadingUser, setIsLoadingUser] = useState(true)
+  const [showPaymentSuccess, setShowPaymentSuccess] = useState(isPaymentSuccessful)
 
   useEffect(() => {
     getCurrentUser()
@@ -27,10 +35,19 @@ function App() {
 
   useEffect(() => {
     const purchasedPlan = getPurchasedPlan()
+    clearPaymentResult()
     if (purchasedPlan) {
       waitForPlan(purchasedPlan).then((upgradedUser) => upgradedUser && setUser(upgradedUser))
     }
   }, [])
+
+  useEffect(() => {
+    if (!showPaymentSuccess) {
+      return
+    }
+    const timer = setTimeout(() => setShowPaymentSuccess(false), PAYMENT_MESSAGE_MS)
+    return () => clearTimeout(timer)
+  }, [showPaymentSuccess])
 
   const isLoggedIn = user !== null
   const visiblePage = allowedPage(page, isLoggedIn)
@@ -74,7 +91,7 @@ function App() {
           <a href="#login">Login</a>
         )}
       </header>
-      <Calculator plan={plan} isLoggedIn={isLoggedIn} />
+      <Calculator plan={plan} isLoggedIn={isLoggedIn} showPaymentSuccess={showPaymentSuccess} />
     </>
   )
 }

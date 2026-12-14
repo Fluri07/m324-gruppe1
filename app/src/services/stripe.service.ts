@@ -19,6 +19,13 @@ export function isPaymentSuccessful(): boolean {
   return new URLSearchParams(window.location.search).get('payment') === 'success'
 }
 
+export function clearPaymentResult() {
+  const url = new URL(window.location.href)
+  url.searchParams.delete('payment')
+  url.searchParams.delete('plan')
+  window.history.replaceState(null, '', url)
+}
+
 export function getPurchasedPlan(): AccountPlan | null {
   const plan = new URLSearchParams(window.location.search).get('plan')
   return isPaymentSuccessful() && plan ? toPlan(plan) : null

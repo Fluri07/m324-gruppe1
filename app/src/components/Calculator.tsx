@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react'
 import { calculate, cos, sin, tan, type AngleMode, type Operator } from '../calculator.ts'
 import { addEntry, loadHistory, saveHistory, type HistoryEntry } from '../history.ts'
-import {
-  getPlans,
-  isPaymentSuccessful,
-  startCheckout,
-  type Plan as UpgradePlan,
-} from '../services/stripe.service.ts'
+import { getPlans, startCheckout, type Plan as UpgradePlan } from '../services/stripe.service.ts'
 import { hasAccess, PLAN_NAMES, toPlan, type Plan } from '../plan.ts'
 import { goTo } from '../routes.ts'
 import History from './History.tsx'
@@ -55,7 +50,15 @@ function isOperator(button: string): button is Operator {
   return OPERATORS.includes(button as Operator)
 }
 
-function Calculator({ plan, isLoggedIn }: { plan: Plan; isLoggedIn: boolean }) {
+function Calculator({
+  plan,
+  isLoggedIn,
+  showPaymentSuccess,
+}: {
+  plan: Plan
+  isLoggedIn: boolean
+  showPaymentSuccess: boolean
+}) {
   const [activeTab, setActiveTab] = useState<'calculator' | 'graph'>('calculator')
 
   const [firstNumber, setFirstNumber] = useState<number | null>(null)
@@ -266,7 +269,7 @@ function Calculator({ plan, isLoggedIn }: { plan: Plan; isLoggedIn: boolean }) {
         ))}
       </nav>
 
-      {isPaymentSuccessful() && <p>Payment successful!</p>}
+      {showPaymentSuccess && <p>Payment successful!</p>}
 
       {showLockedNotice && (
         <p className="locked-notice">
