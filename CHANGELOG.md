@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/TwNici/m324-gruppe1/compare/v1.3.0...v1.4.0) (2026-12-14)
+
+
+### Features
+
+* **auth:** [#34](https://github.com/TwNici/m324-gruppe1/issues/34) Added route protection for pages and paid functions ([3394af6](https://github.com/TwNici/m324-gruppe1/commit/3394af6a359dcb45a70731d68c39a9d9bc108725))
+* **auth:** [#34](https://github.com/TwNici/m324-gruppe1/issues/34) Added route protection for pages and paid functions ([121237b](https://github.com/TwNici/m324-gruppe1/commit/121237b2c9e76ef45e7a22e2985b4efbfcf79376))
+
+
+### Bug Fixes
+
+* **stripe:** [#34](https://github.com/TwNici/m324-gruppe1/issues/34) Hid payment message after a few seconds and cleared it from the URL ([6c6b8e3](https://github.com/TwNici/m324-gruppe1/commit/6c6b8e37f7075687a311c1f098b8c2325496edb6))
+
 ## [1.3.0](https://github.com/TwNici/m324-gruppe1/compare/v1.2.0...v1.3.0) (2026-12-07)
 
 
