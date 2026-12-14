@@ -34,13 +34,13 @@ const KEYPAD_BUTTONS = [
 
 const SCIENTIFIC_BUTTONS = ['sin', 'cos', 'tan', '√', 'x²', 'xʸ', 'ʸ√x', 'x!', 'RAD/DEG']
 
-const TRIG_FUNCTIONS = { sin, cos, tan }
-
-const ANGLE_MODE_KEY = 'blayt-angle-mode'
-
 function requiredPlanFor(button: string): Plan {
   return SCIENTIFIC_BUTTONS.includes(button) ? 'premium' : 'free'
 }
+
+const TRIG_FUNCTIONS = { sin, cos, tan }
+
+const ANGLE_MODE_KEY = 'blayt-angle-mode'
 
 const OPERATORS: Operator[] = ['+', '-', '×', '÷']
 
@@ -65,10 +65,10 @@ function Calculator({ plan, isLoggedIn }: { plan: Plan; isLoggedIn: boolean }) {
   const [lastExpression, setLastExpression] = useState<string | null>(null)
   const [upgradePlans, setUpgradePlans] = useState<UpgradePlan[]>([])
   const [history, setHistory] = useState<HistoryEntry[]>(loadHistory)
+  const [requiredPlan, setRequiredPlan] = useState<Plan | null>(null)
   const [angleMode, setAngleMode] = useState<AngleMode>(() =>
     localStorage.getItem(ANGLE_MODE_KEY) === 'RAD' ? 'RAD' : 'DEG',
   )
-  const [requiredPlan, setRequiredPlan] = useState<Plan | null>(null)
 
   useEffect(() => {
     getPlans().then(setUpgradePlans)
