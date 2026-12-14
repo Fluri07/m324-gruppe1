@@ -8,4 +8,6 @@ const USERS_FILE = 'data/users.json'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), stripePlugin('..', USERS_FILE), authPlugin(USERS_FILE)],
+  // The Stripe forwarder in docker-compose.yml calls the app as http://app
+  preview: { allowedHosts: ['app'] },
 })

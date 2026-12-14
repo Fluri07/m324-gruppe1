@@ -29,10 +29,13 @@ cd app && npm test
 
 ## Docker
 ```
-docker build -t blayt ./app
-docker run -d --name blayt -p 8080:80 --env-file .env -v blayt-data:/app/data blayt
+docker compose up --build
 ```
+Oder `docker compose watch`, dann wird die App bei jeder Änderung in `app/` neu gebaut.
+
 App läuft auf http://localhost:8080 · Stripe-Keys kommen aus `.env` · Konten bleiben im Volume `blayt-data`
+
+Der Container `stripe` leitet die Stripe-Events an die App weiter (Stripe erreicht `localhost` nicht selbst). Nach einem Kauf wird der Plan dadurch automatisch freigeschaltet. `STRIPE_WEBHOOK_SECRET` aus `.env` wird dabei nicht gebraucht, die App bekommt das Secret direkt vom Forwarder.
 
 ## Funktionen
 Unser Taschenrechner beherrscht die vier Grundrechenarten: 

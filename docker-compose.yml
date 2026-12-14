@@ -1,0 +1,46 @@
+services:
+  app:
+    build: ./app
+    ports:
+      - "8080:80"
+    env_file: .env
+    volumes:
+      - blayt-data:/app/data
+      - stripe-secret:/run/stripe:ro
+    # Use the signing secret of the local Stripe forwarder instead of the one in .env
+    entrypoint: ["sh", "-c", 'STRIPE_WEBHOOK_SECRET="$$(cat /run/stripe/webhook-secret)" exec "$$@"', "--"]
+    command: ["./node_modules/.bin/vite", "preview", "--host", "0.0.0.0", "--port", "80", "--strictPort"]
+    depends_on:
+      stripe:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: rebuild
+          path: ./app
+          ignore:
+            - node_modules/
+            - dist/
+            - data/
+
+  # Forwards Stripe test events to the app, because Stripe can't reach localhost
+  stripe:
+    image: stripe/stripe-cli:latest
+    env_file: .env
+    environment:
+      STRIPE_API_KEY: ${STRIPE_SECRET_KEY}
+      EVENTS: checkout.session.completed,checkout.session.async_payment_succeeded
+    volumes:
+      - stripe-secret:/run/stripe
+    entrypoint: ["sh", "-c"]
+    command:
+      - stripe listen --events "$$EVENTS" --print-secret > /run/stripe/webhook-secret &&
+        exec stripe listen --events "$$EVENTS" --forward-to app:80/api/stripe/webhook
+    healthcheck:
+      test: ["CMD", "test", "-s", "/run/stripe/webhook-secret"]
+      interval: 2s
+      retries: 15
+
+volumes:
+  blayt-data:
+    name: blayt-data
+  stripe-secret:
