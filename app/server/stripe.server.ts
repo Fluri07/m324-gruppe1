@@ -116,7 +116,7 @@ export function stripePlugin(envDir: string, usersFile: string): Plugin {
         const priceId = url.searchParams.get('price') ?? ''
         const location = email
           ? await createCheckoutSession(getStripe(), priceId, email, `http://${req.headers.host}`)
-          : '/#login'
+          : '/login'
         res.writeHead(303, { Location: location }).end()
       } else {
         next()
