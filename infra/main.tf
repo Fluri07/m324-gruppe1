@@ -64,6 +64,15 @@ resource "aws_instance" "server" {
   instance_type          = "t3.small"
   key_name               = "vockey"
   vpc_security_group_ids = [aws_security_group.server.id]
+  iam_instance_profile   = "LabInstanceProfile"
+
+  user_data                   = <<-EOF
+    #!/bin/bash
+    apt-get update
+    apt-get install -y docker.io
+    snap install aws-cli --classic
+  EOF
+  user_data_replace_on_change = true
 
   tags = {
     Name = "blayt"

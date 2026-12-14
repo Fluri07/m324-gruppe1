@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    name: Deploy to AWS
+    runs-on: ubuntu-latest
+    environment: aws
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and push image
+        run: |
+          REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+          IMAGE="$REGISTRY/blayt:$GITHUB_SHA"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          docker build -t "$IMAGE" ./app
+          docker push "$IMAGE"
+          echo "REGISTRY=$REGISTRY" >> "$GITHUB_ENV"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Find server
+        run: |
+          read -r INSTANCE IP < <(aws ec2 describe-instances \
+            --filters Name=tag:Name,Values=blayt Name=instance-state-name,Values=running \
+            --query 'Reservations[0].Instances[0].[InstanceId,PublicIpAddress]' --output text)
+          echo "INSTANCE=$INSTANCE" >> "$GITHUB_ENV"
+          echo "IP=$IP" >> "$GITHUB_ENV"
+          for i in $(seq 30); do
+            [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$INSTANCE" --query 'length(InstanceInformationList)')" = 1 ] && exit 0
+            sleep 10
+          done
+          echo "Server $INSTANCE is not reachable over SSM" && exit 1
+      - name: Start app on server
+        run: |
+          COMMANDS=$(jq -cn --arg r "$REGISTRY" --arg i "$IMAGE" '{commands: [
+            "cloud-init status --wait",
+            "/snap/bin/aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin \($r)",
+            "docker pull \($i)",
+            "docker rm -f blayt || true",
+            "docker run -d --name blayt --restart unless-stopped -p 80:80 -v blayt-data:/app/data \($i)",
+            "docker image prune -af"
+          ]}')
+          ID=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name AWS-RunShellScript \
+            --parameters "$COMMANDS" --query Command.CommandId --output text)
+          aws ssm wait command-executed --command-id "$ID" --instance-id "$INSTANCE" || true
+          aws ssm get-command-invocation --command-id "$ID" --instance-id "$INSTANCE" \
+            --query '[Status,StandardOutputContent,StandardErrorContent]' --output text
+          [ "$(aws ssm get-command-invocation --command-id "$ID" --instance-id "$INSTANCE" --query Status --output text)" = Success ]
+      - name: Check app answers
+        run: |
+          curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-all-errors "http://$IP/" -o /dev/null
+          echo "App runs on http://$IP"
