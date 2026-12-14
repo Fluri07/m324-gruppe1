@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/TwNici/m324-gruppe1/compare/v1.4.0...v1.4.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **auth:** Restored zod dependency lost in merge with main ([cb172f4](https://github.com/TwNici/m324-gruppe1/commit/cb172f4c63045dedd8250478f34b1985aeeafe47))
+
 ## [1.4.0](https://github.com/TwNici/m324-gruppe1/compare/v1.3.0...v1.4.0) (2026-12-14)
 
 
