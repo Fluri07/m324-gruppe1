@@ -1,5 +1,7 @@
 > [!NOTE]
 > Fork for the deployment (AWS). Original repository: [TwNici/m324-gruppe1](https://github.com/TwNici/m324-gruppe1)
+>
+> Live: http://100.56.146.229 (only while the AWS Learner Lab is running)
 
 # Web Rechner mit Stripe Anbindung
 
