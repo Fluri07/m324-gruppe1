@@ -22,6 +22,11 @@ cd app && npm run format:check
 cd app && npm run format
 ```
 
+## Test
+```
+cd app && npm test
+```
+
 ## Docker
 ```
 docker build -t blayt ./app
