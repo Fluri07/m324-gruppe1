@@ -17,6 +17,7 @@ WORKDIR /app
 COPY --from=builder /app/package.json /app/vite.config.ts ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/server ./server
+COPY --from=builder /app/src/validation.ts ./src/validation.ts
 COPY --from=builder /app/dist ./dist
 
 EXPOSE 80/tcp
