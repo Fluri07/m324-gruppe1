@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { login, type User } from '../services/auth.service.ts'
 import { hasErrors, validateEmail, validatePassword, type FieldErrors } from '../validation.ts'
 import './AuthForm.css'
@@ -58,7 +59,7 @@ function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
         </button>
       </form>
       <p>
-        No account yet? <a href="#register">Register</a>
+        No account yet? <Link to="/register">Register</Link>
       </p>
     </main>
   )
