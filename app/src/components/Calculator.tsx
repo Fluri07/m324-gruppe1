@@ -7,10 +7,9 @@ import {
   startCheckout,
   type Plan as UpgradePlan,
 } from '../services/stripe.service.ts'
+import { hasAccess, PLAN_NAMES, toPlan, type Plan } from '../plan.ts'
 import History from './History.tsx'
 import './Calculator.css'
-
-type Plan = 'free' | 'premium' | 'ultra'
 
 const KEYPAD_BUTTONS = [
   '7',
@@ -34,11 +33,13 @@ const KEYPAD_BUTTONS = [
 
 const SCIENTIFIC_BUTTONS = ['sin', 'cos', 'tan', '√', 'x²', 'xʸ', 'ʸ√x', 'x!', 'RAD/DEG']
 
-const PREMIUM_BUTTONS = ['sin', 'cos', 'tan', 'xʸ', 'ʸ√x', 'x!', 'RAD/DEG']
-
 const TRIG_FUNCTIONS = { sin, cos, tan }
 
 const ANGLE_MODE_KEY = 'blayt-angle-mode'
+
+function requiredPlanFor(button: string): Plan {
+  return SCIENTIFIC_BUTTONS.includes(button) ? 'premium' : 'free'
+}
 
 const OPERATORS: Operator[] = ['+', '-', '×', '÷']
 
@@ -66,13 +67,19 @@ function Calculator({ plan }: { plan: Plan }) {
   const [angleMode, setAngleMode] = useState<AngleMode>(() =>
     localStorage.getItem(ANGLE_MODE_KEY) === 'RAD' ? 'RAD' : 'DEG',
   )
+  const [requiredPlan, setRequiredPlan] = useState<Plan | null>(null)
 
   useEffect(() => {
     getPlans().then(setUpgradePlans)
   }, [])
 
-  const isFreeUser = plan === 'free'
-  const isUltraUser = plan === 'ultra'
+  const availableUpgradePlans = upgradePlans.filter(
+    (upgradePlan) => !hasAccess(plan, toPlan(upgradePlan.plan)),
+  )
+  const isScientificLocked = !hasAccess(plan, 'premium')
+  const isGraphLocked = !hasAccess(plan, 'ultra')
+  const showLockedNotice = requiredPlan !== null && !hasAccess(plan, requiredPlan)
+  const requiredUpgradePlan = upgradePlans.find((upgradePlan) => upgradePlan.plan === requiredPlan)
 
   function clear() {
     setFirstNumber(null)
@@ -192,7 +199,10 @@ function Calculator({ plan }: { plan: Plan }) {
   }
 
   function pressButton(button: string) {
-    if (button === 'C') {
+    const buttonPlan = requiredPlanFor(button)
+    if (!hasAccess(plan, buttonPlan)) {
+      setRequiredPlan(buttonPlan)
+    } else if (button === 'C') {
       clear()
     } else if (button === '=') {
       pressEquals()
@@ -229,18 +239,29 @@ function Calculator({ plan }: { plan: Plan }) {
     <main className="calc">
       <nav>
         <button onClick={() => setActiveTab('calculator')}>Calculator</button>
-        <button disabled={!isUltraUser} onClick={() => setActiveTab('graph')}>
-          Graph {!isUltraUser && '🔒'}
+        <button onClick={() => (isGraphLocked ? setRequiredPlan('ultra') : setActiveTab('graph'))}>
+          Graph {isGraphLocked && '🔒'}
         </button>
-        {isFreeUser &&
-          upgradePlans.map((upgradePlan) => (
-            <button key={upgradePlan.priceId} onClick={() => startCheckout(upgradePlan.priceId)}>
-              Upgrade {upgradePlan.name}
-            </button>
-          ))}
+        {availableUpgradePlans.map((upgradePlan) => (
+          <button key={upgradePlan.priceId} onClick={() => startCheckout(upgradePlan.priceId)}>
+            Upgrade {upgradePlan.name}
+          </button>
+        ))}
       </nav>
 
       {isPaymentSuccessful() && <p>Payment successful!</p>}
+
+      {showLockedNotice && (
+        <p className="locked-notice">
+          Available with {PLAN_NAMES[requiredPlan]}{' '}
+          <button
+            disabled={!requiredUpgradePlan}
+            onClick={() => requiredUpgradePlan && startCheckout(requiredUpgradePlan.priceId)}
+          >
+            Upgrade
+          </button>
+        </p>
+      )}
 
       {activeTab === 'graph' && <p>Graph</p>}
 
@@ -256,20 +277,11 @@ function Calculator({ plan }: { plan: Plan }) {
           <details open>
             <summary>Scientific</summary>
             <div className="grid">
-              {SCIENTIFIC_BUTTONS.map((button) => {
-                const isLocked = isFreeUser && PREMIUM_BUTTONS.includes(button)
-
-                return (
-                  <button
-                    key={button}
-                    disabled={isLocked}
-                    title={isLocked ? 'Upgrade to Premium to unlock' : undefined}
-                    onClick={() => pressButton(button)}
-                  >
-                    {button} {isLocked && '🔒'}
-                  </button>
-                )
-              })}
+              {SCIENTIFIC_BUTTONS.map((button) => (
+                <button key={button} onClick={() => pressButton(button)}>
+                  {button} {isScientificLocked && '🔒'}
+                </button>
+              ))}
             </div>
           </details>
 

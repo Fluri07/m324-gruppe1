@@ -3,9 +3,13 @@ import type { IncomingMessage } from 'node:http'
 import { loadEnv, type Connect, type Plugin } from 'vite'
 import { updateUserPlan } from './auth.server.ts'
 
-export type Plan = { name: string; priceId: string }
+export type Plan = { name: string; priceId: string; plan: string }
 
-type StripeProduct = { name: string; default_price: { id: string; unit_amount: number } | null }
+type StripeProduct = {
+  name: string
+  metadata: { plan?: string }
+  default_price: { id: string; unit_amount: number } | null
+}
 
 type CheckoutSession = {
   payment_status: string
@@ -41,14 +45,27 @@ async function listPlans(secretKey: string): Promise<Plan[]> {
     '/products?active=true&expand[]=data.default_price',
   )
   return products.data
-    .filter((product) => product.default_price?.unit_amount)
+    .filter((product) => product.default_price?.unit_amount && product.metadata.plan)
     .sort((a, b) => a.default_price!.unit_amount - b.default_price!.unit_amount)
-    .map((product) => ({ name: product.name, priceId: product.default_price!.id }))
+    .map((product) => ({
+      name: product.name,
+      priceId: product.default_price!.id,
+      plan: product.metadata.plan!,
+    }))
+}
+
+async function getLoggedInEmail(req: IncomingMessage): Promise<string | null> {
+  const response = await fetch(`http://localhost:${req.socket.localPort}/api/auth/me`, {
+    headers: { cookie: req.headers.cookie ?? '' },
+  })
+  const user = (await response.json().catch(() => null)) as { email?: string } | null
+  return response.ok && user?.email ? user.email : null
 }
 
 async function createCheckoutSession(
   secretKey: string,
   priceId: string,
+  email: string,
   origin: string,
 ): Promise<string> {
   const price = await stripeRequest<{ product: { metadata: { plan?: string } } }>(
@@ -68,7 +85,8 @@ async function createCheckoutSession(
       'line_items[0][price]': priceId,
       'line_items[0][quantity]': '1',
       'metadata[plan]': plan,
-      success_url: `${origin}/?payment=success`,
+      customer_email: email,
+      success_url: `${origin}/?payment=success&plan=${encodeURIComponent(plan)}`,
       cancel_url: `${origin}/`,
     }),
   )
@@ -141,13 +159,12 @@ export function stripePlugin(envDir: string, usersFile: string): Plugin {
         res.setHeader('Content-Type', 'application/json')
         res.end(JSON.stringify(await listPlans(secretKey)))
       } else if (url.pathname === '/checkout') {
+        const email = await getLoggedInEmail(req)
         const priceId = url.searchParams.get('price') ?? ''
-        const checkoutUrl = await createCheckoutSession(
-          secretKey,
-          priceId,
-          `http://${req.headers.host}`,
-        )
-        res.writeHead(303, { Location: checkoutUrl }).end()
+        const location = email
+          ? await createCheckoutSession(secretKey, priceId, email, `http://${req.headers.host}`)
+          : '/#login'
+        res.writeHead(303, { Location: location }).end()
       } else {
         next()
       }
