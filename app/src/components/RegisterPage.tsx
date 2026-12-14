@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { register } from '../services/auth.service.ts'
 import {
   hasErrors,
@@ -47,7 +48,7 @@ function RegisterPage() {
         <h2>Register</h2>
         <p className="form-success">Account for {registeredEmail} created.</p>
         <p>
-          <a href="#login">Log in</a>
+          <Link to="/login">Log in</Link>
         </p>
       </main>
     )
@@ -95,7 +96,7 @@ function RegisterPage() {
         </button>
       </form>
       <p>
-        Already have an account? <a href="#login">Log in</a>
+        Already have an account? <Link to="/login">Log in</Link>
       </p>
     </main>
   )

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { calculate, cos, sin, tan, type AngleMode, type Operator } from '../calculator.ts'
 import { addEntry, loadHistory, saveHistory, type HistoryEntry } from '../history.ts'
 import { getPlans, startCheckout, type Plan as UpgradePlan } from '../services/stripe.service.ts'
 import { hasAccess, PLAN_NAMES, toPlan, type Plan } from '../plan.ts'
-import { goTo } from '../routes.ts'
 import History from './History.tsx'
 import './Calculator.css'
 
@@ -59,6 +59,7 @@ function Calculator({
   isLoggedIn: boolean
   showPaymentSuccess: boolean
 }) {
+  const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState<'calculator' | 'graph'>('calculator')
 
   const [firstNumber, setFirstNumber] = useState<number | null>(null)
@@ -89,7 +90,7 @@ function Calculator({
     if (isLoggedIn) {
       setRequiredPlan(lockedPlan)
     } else {
-      goTo('login')
+      navigate('/login')
     }
   }
 
@@ -97,7 +98,7 @@ function Calculator({
     if (isLoggedIn) {
       startCheckout(priceId)
     } else {
-      goTo('login')
+      navigate('/login')
     }
   }
 

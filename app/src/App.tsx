@@ -1,25 +1,25 @@
 import { useEffect, useState } from 'react'
+import { Link, Navigate, Outlet, Route, Routes, useSearchParams } from 'react-router'
 import { toPlan } from './plan.ts'
-import {
-  clearPaymentResult,
-  getPurchasedPlan,
-  isPaymentSuccessful,
-  waitForPlan,
-} from './services/stripe.service.ts'
+import { readPaymentResult, waitForPlan } from './services/stripe.service.ts'
 import Calculator from './components/Calculator.tsx'
 import LoginPage from './components/LoginPage.tsx'
 import RegisterPage from './components/RegisterPage.tsx'
-import { allowedPage, goTo, pageFromHash, type Page } from './routes.ts'
 import { getCurrentUser, logout, type User } from './services/auth.service.ts'
 import './App.css'
 
 const PAYMENT_MESSAGE_MS = 5000
 
+function GuestOnly({ isLoggedIn }: { isLoggedIn: boolean }) {
+  return isLoggedIn ? <Navigate to="/" replace /> : <Outlet />
+}
+
 function App() {
-  const [page, setPage] = useState<Page>(pageFromHash)
   const [user, setUser] = useState<User | null>(null)
   const [isLoadingUser, setIsLoadingUser] = useState(true)
-  const [showPaymentSuccess, setShowPaymentSuccess] = useState(isPaymentSuccessful)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [paymentResult] = useState(() => readPaymentResult(searchParams))
+  const [showPaymentSuccess, setShowPaymentSuccess] = useState(paymentResult.isSuccessful)
 
   useEffect(() => {
     getCurrentUser()
@@ -28,40 +28,23 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const handleHashChange = () => setPage(pageFromHash())
-    window.addEventListener('hashchange', handleHashChange)
-    return () => window.removeEventListener('hashchange', handleHashChange)
-  }, [])
-
-  useEffect(() => {
-    const purchasedPlan = getPurchasedPlan()
-    clearPaymentResult()
-    if (purchasedPlan) {
-      waitForPlan(purchasedPlan).then((upgradedUser) => upgradedUser && setUser(upgradedUser))
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!showPaymentSuccess) {
+    if (!paymentResult.isSuccessful) {
       return
+    }
+    setSearchParams(
+      (params) => {
+        params.delete('payment')
+        params.delete('plan')
+        return params
+      },
+      { replace: true },
+    )
+    if (paymentResult.plan) {
+      waitForPlan(paymentResult.plan).then((upgradedUser) => upgradedUser && setUser(upgradedUser))
     }
     const timer = setTimeout(() => setShowPaymentSuccess(false), PAYMENT_MESSAGE_MS)
     return () => clearTimeout(timer)
-  }, [showPaymentSuccess])
-
-  const isLoggedIn = user !== null
-  const visiblePage = allowedPage(page, isLoggedIn)
-
-  useEffect(() => {
-    if (!isLoadingUser && visiblePage !== page) {
-      goTo(visiblePage)
-    }
-  }, [isLoadingUser, visiblePage, page])
-
-  function handleLogin(loggedInUser: User) {
-    setUser(loggedInUser)
-    goTo('calculator')
-  }
+  }, [paymentResult, setSearchParams])
 
   async function handleLogout() {
     await logout()
@@ -71,28 +54,38 @@ function App() {
   if (isLoadingUser) {
     return null
   }
-  if (visiblePage === 'login') {
-    return <LoginPage onLogin={handleLogin} />
-  }
-  if (visiblePage === 'register') {
-    return <RegisterPage />
-  }
 
-  const plan = toPlan(user?.plan)
+  const isLoggedIn = user !== null
 
   return (
-    <>
-      <header className="account">
-        {user ? (
+    <Routes>
+      <Route element={<GuestOnly isLoggedIn={isLoggedIn} />}>
+        <Route path="/login" element={<LoginPage onLogin={setUser} />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+      <Route
+        path="/"
+        element={
           <>
-            {user.email} <button onClick={handleLogout}>Logout</button>
+            <header className="account">
+              {user ? (
+                <>
+                  {user.email} <button onClick={handleLogout}>Logout</button>
+                </>
+              ) : (
+                <Link to="/login">Login</Link>
+              )}
+            </header>
+            <Calculator
+              plan={toPlan(user?.plan)}
+              isLoggedIn={isLoggedIn}
+              showPaymentSuccess={showPaymentSuccess}
+            />
           </>
-        ) : (
-          <a href="#login">Login</a>
-        )}
-      </header>
-      <Calculator plan={plan} isLoggedIn={isLoggedIn} showPaymentSuccess={showPaymentSuccess} />
-    </>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
 
