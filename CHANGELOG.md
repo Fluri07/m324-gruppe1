@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.3.0](https://github.com/TwNici/m324-gruppe1/compare/v1.2.0...v1.3.0) (2026-12-07)
+
+
+### Features
+
+* **auth:** [#30](https://github.com/TwNici/m324-gruppe1/issues/30) Added login service with session and logout ([43ccaaa](https://github.com/TwNici/m324-gruppe1/commit/43ccaaacf5a7c7f813c556e3952a099aedc85d4b))
+* **auth:** [#30](https://github.com/TwNici/m324-gruppe1/issues/30) Added login service with session and logout ([d520512](https://github.com/TwNici/m324-gruppe1/commit/d5205127e184be4403e50d786f4d581be1fb3c28))
+* **calc:** [#25](https://github.com/TwNici/m324-gruppe1/issues/25) Added RAD/DEG toggle ([e45418e](https://github.com/TwNici/m324-gruppe1/commit/e45418e8d1d1c146bb32d1e21eb4fb193c97c5d1))
+* **calc:** [#25](https://github.com/TwNici/m324-gruppe1/issues/25) Added RAD/DEG toggle ([afdbcda](https://github.com/TwNici/m324-gruppe1/commit/afdbcda1b7ed7a3b8aeae7964d33fb221e39483f))
+* **Setup:** Code formatting with oxfmt ([84f3b3f](https://github.com/TwNici/m324-gruppe1/commit/84f3b3f31efe57f2168a970d8c2b68861fb9a637))
+* **stripe:** [#21](https://github.com/TwNici/m324-gruppe1/issues/21) Added Stripe webhook to unlock bought plan ([32d837f](https://github.com/TwNici/m324-gruppe1/commit/32d837fcc0ebb405e206c2216f351c83ef37e974))
+
+
+### Bug Fixes
+
+* **calc:** [#25](https://github.com/TwNici/m324-gruppe1/issues/25) Fixed input after sin, cos and tan ([bc15d76](https://github.com/TwNici/m324-gruppe1/commit/bc15d76aa5350b53f653b0878a54a95373d26231))
+
 ## [1.2.0](https://github.com/TwNici/m324-gruppe1/compare/v1.1.0...v1.2.0) (2026-12-07)
 
 
